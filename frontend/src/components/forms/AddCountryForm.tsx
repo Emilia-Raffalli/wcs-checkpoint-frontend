@@ -1,16 +1,21 @@
 import { useState } from "react";
 import { Country } from "../../types";
 import { ADD_COUNTRY } from "../../api/countries/addCountry";
-import { useMutation } from "@apollo/client";
+import { useMutation, useQuery } from "@apollo/client";
 import { GET_ALL_COUNTRIES } from "../../api/countries/getAllCountries";
+import { GET_ALL_CONTINENTS } from "../../api/continents/getAllContients";
+
 
 export function AddCountryForm() {
     const [formData, setFormData] = useState({
         name: "",
         code: "",
         emoji: "",
+        continentId: ""
     });
 
+    const { data: continentsData, loading: continentsLoading } = useQuery(GET_ALL_CONTINENTS);
+    
     const [addCountry, { loading, error }] = useMutation<Country>(
         ADD_COUNTRY,
         {
@@ -18,12 +23,12 @@ export function AddCountryForm() {
         awaitRefetchQueries: true,
         onCompleted: (data: Country) => { // onCompleted : callback fourni par Apollo Client
             console.log("Pays crée :", data.name);      
-            setFormData({ name: "", code: "", emoji: "" }); 
+            setFormData({ name: "", code: "", emoji: "", continentId: "" }); 
         },
         }
     );
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         setFormData((prev) => ({
         ...prev,
         [e.target.name]: e.target.value,
@@ -34,8 +39,14 @@ export function AddCountryForm() {
         event.preventDefault();
         try {
         await addCountry({ variables: { 
-            data: formData,
-            continent: null, } });
+            data: {
+                name: formData.name,
+                code: formData.code,
+                emoji: formData.emoji,
+                continent: formData.continentId ? { id: parseInt(formData.continentId) } : null
+            } 
+            } 
+        });
         } catch (err) {
         console.error(err);
         }
@@ -73,6 +84,21 @@ export function AddCountryForm() {
             onChange={handleChange}
             className="form-control"
           />
+        </div>
+        <div className="col-md-2">
+          <select
+            name="continentId"
+            value={formData.continentId}
+            onChange={handleChange}
+            className="form-select"
+          >
+            <option value="">Sélectionner un continent</option>
+                {continentsData?.continents.map((continent:any) => (
+                <option key={continent.id} value={continent.id}>
+                    {continent.name}
+                </option>
+                ))}
+          </select>
         </div>
         <div className="col-md-2">
             <button type="submit" disabled={loading} className="btn btn-primary">
